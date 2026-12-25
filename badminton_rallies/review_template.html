@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rally review</title>
+<style>
+:root{
+  --bg:#f6f7f5; --panel:#ffffff; --ink:#1c2420; --muted:#66706b; --line:#dfe3e0;
+  --accent:#0f7a52; --accent-ink:#ffffff; --drop:#b9c0bc; --flight:#9ccfb8; --sel:#f2b134; --head:#d6453d;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111513; --panel:#1a201d; --ink:#e6ebe8; --muted:#9aa59f; --line:#2b3430;
+    --accent:#34b886; --accent-ink:#06140e; --drop:#46504b; --flight:#2f6b52; --sel:#f2b134; --head:#ff6b61;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111513; --panel:#1a201d; --ink:#e6ebe8; --muted:#9aa59f; --line:#2b3430;
+  --accent:#34b886; --accent-ink:#06140e; --drop:#46504b; --flight:#2f6b52; --sel:#f2b134; --head:#ff6b61;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;padding:14px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:17px;margin:0;font-weight:650}
+header .meta{color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px;max-width:1400px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.player{padding:10px}
+video{width:100%;max-height:70vh;background:#000;border-radius:6px;display:block}
+.controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+button,.btn{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.time{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
+#timeline{width:100%;height:64px;display:block;margin-top:10px;cursor:pointer;border-radius:6px}
+.legend{display:flex;gap:14px;color:var(--muted);font-size:12px;margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.side{display:flex;flex-direction:column;min-height:0}
+.side .head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.side .head b{flex:1}
+#list{overflow:auto;max-height:62vh}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:4px 8px;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.row.sel{background:color-mix(in srgb,var(--sel) 16%,transparent)}
+.row.off .num,.row.off .rng{opacity:.45;text-decoration:line-through}
+.num{font-weight:650;font-variant-numeric:tabular-nums}
+.rng{font-variant-numeric:tabular-nums}
+.dur{color:var(--muted);font-size:12px}
+.row .edit{grid-column:2/4;display:none;flex-wrap:wrap;gap:4px}
+.row.sel .edit{display:flex}
+.row .edit button{padding:3px 7px;font-size:12px}
+.foot{padding:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,var(--line) 60%,transparent);
+  padding:6px 8px;border-radius:6px;display:block;word-break:break-all}
+.keys{color:var(--muted);font-size:12px}
+.keys kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.warn{color:var(--head);font-size:13px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rally review</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <section class="card player">
+    <video id="v" controls preload="auto" playsinline></video>
+    <p class="warn" id="warn">The video did not play from its path (it moved, or this browser can't play HEVC: try Safari or Chrome). Pick the file: <input type="file" accept="video/*" id="pick"></p>
+    <div class="controls">
+      <button id="playReel" class="primary" title="Play every kept rally back to back">▶ Play reel</button>
+      <button id="stop">Stop</button>
+      <button id="add" title="Add a rally starting at the playhead">+ Rally at playhead</button>
+      <span class="time" id="clock">00:00.00</span>
+    </div>
+    <canvas id="timeline" aria-label="Timeline of detected rallies"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>kept rally</span>
+      <span><i style="background:var(--drop)"></i>dropped</span>
+      <span><i style="background:var(--flight)"></i>shuttle in flight</span>
+      <span><i style="background:var(--head)"></i>playhead</span>
+    </div>
+  </section>
+  <aside class="card side">
+    <div class="head"><b id="count"></b><button id="all">Keep all</button></div>
+    <div id="list"></div>
+    <div class="foot">
+      <button class="primary" id="export">Download edited rallies.json</button>
+      <span class="keys">Then render it:</span>
+      <code id="cmd"></code>
+      <span class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> ±0.5 s · <kbd>N</kbd>/<kbd>P</kbd> next/prev rally ·
+        <kbd>I</kbd>/<kbd>O</kbd> set in/out at playhead · <kbd>X</kbd> keep/drop · <kbd>Enter</kbd> play rally</span>
+    </div>
+  </aside>
+</main>
+<script>
+const DATA=/*__DATA__*/null;
+const $=s=>document.querySelector(s);
+const v=$('#v'), cv=$('#timeline'), list=$('#list');
+const dur=DATA.probe.duration, stem=DATA.video.split(/[\\/]/).pop().replace(/\.[^.]+$/,'');
+const KEY='badminton-rallies:'+DATA.video+':'+DATA.built;   // a rebuilt page starts from the new list
+let rallies=DATA.rallies.map(r=>({...r}));
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.length) rallies=s;}catch(e){}
+let sel=0, reel=null;
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return String(m).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0')};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(rallies))}catch(e){}};
+
+v.src=DATA.video_url;
+v.addEventListener('error',()=>{$('#warn').style.display='block'});
+$('#pick').addEventListener('change',e=>{const f=e.target.files[0]; if(f){v.src=URL.createObjectURL(f);$('#warn').style.display='none'}});
+$('#meta').textContent=`${stem} · ${DATA.probe.width}×${DATA.probe.height} · ${fmt(dur)} · pre ${DATA.params.pre}s / post ${DATA.params.post}s`;
+
+function sortR(){rallies.sort((a,b)=>a.in-b.in); rallies.forEach((r,i)=>r.id=i+1)}
+function render(){
+  const kept=rallies.filter(r=>r.keep), tot=kept.reduce((s,r)=>s+r.out-r.in,0);
+  $('#count').textContent=`${kept.length} rallies kept · ${rallies.length-kept.length} off · ${fmt(tot)}`;
+  list.innerHTML='';
+  rallies.forEach((r,i)=>{
+    const d=document.createElement('div');
+    d.className='row'+(i===sel?' sel':'')+(r.keep?'':' off');
+    d.innerHTML=`<span class="num">${String(r.id).padStart(2,'0')}</span>
+      <span class="rng">${fmt(r.in)} → ${fmt(r.out)}</span>
+      <span class="dur">${r.maybe?'maybe · ':''}${(r.out-r.in).toFixed(1)} s</span>
+      <div class="edit">
+        <button data-a="play">▶ Play</button>
+        <button data-a="in-">in −.25</button><button data-a="in+">in +.25</button>
+        <button data-a="out-">out −.25</button><button data-a="out+">out +.25</button>
+        <button data-a="seti">in = playhead</button><button data-a="seto">out = playhead</button>
+        <button data-a="keep">${r.keep?'Drop':'Keep'}</button><button data-a="del">Delete</button>
+      </div>`;
+    d.addEventListener('click',e=>{
+      const a=e.target.dataset&&e.target.dataset.a;
+      if(!a){ if(sel!==i){sel=i; v.currentTime=r.in; render();} return; }
+      e.stopPropagation(); act(a,i);
+    });
+    list.appendChild(d);
+  });
+  const s=list.children[sel]; if(s) s.scrollIntoView({block:'nearest'});
+  $('#cmd').textContent=`${DATA.render_cmd[0]} render ~/Downloads/${stem}-rallies.json --renders "${DATA.render_cmd[1]}"`;
+  draw(); save();
+}
+function act(a,i){
+  const r=rallies[i]; if(!r) return;
+  const t=v.currentTime;
+  if(a==='play'){playRange(r.in,r.out);return}
+  if(a==='in-')r.in=Math.max(0,r.in-.25); if(a==='in+')r.in=Math.min(r.out-.25,r.in+.25);
+  if(a==='out-')r.out=Math.max(r.in+.25,r.out-.25); if(a==='out+')r.out=Math.min(dur,r.out+.25);
+  if(a==='seti'&&t<r.out)r.in=+t.toFixed(2); if(a==='seto'&&t>r.in)r.out=+t.toFixed(2);
+  if(a==='keep')r.keep=!r.keep;
+  if(a==='del'){rallies.splice(i,1);sel=Math.min(sel,rallies.length-1);sortR()}
+  if(a.startsWith('in')||a==='seti')v.currentTime=r.in;
+  if(a.startsWith('out')||a==='seto')v.currentTime=Math.max(r.in,r.out-1.5);
+  r.in=+r.in.toFixed(2); r.out=+r.out.toFixed(2);
+  render();
+}
+function playRange(a,b){reel=[{in:a,out:b}];reel.i=0;v.currentTime=a;v.play()}
+$('#playReel').onclick=()=>{const k=rallies.filter(r=>r.keep); if(!k.length)return; reel=k; reel.i=0; v.currentTime=k[0].in; v.play()};
+$('#stop').onclick=()=>{reel=null;v.pause()};
+$('#all').onclick=()=>{rallies.forEach(r=>r.keep=true);render()};
+$('#add').onclick=()=>{const t=v.currentTime; rallies.push({id:0,in:+t.toFixed(2),out:+Math.min(dur,t+8).toFixed(2),serve:t,last_flight:t+8,keep:true,manual:true}); sortR(); sel=rallies.findIndex(r=>r.manual&&Math.abs(r.in-t)<.01); render()};
+v.addEventListener('timeupdate',()=>{
+  $('#clock').textContent=fmt(v.currentTime)+' / '+fmt(dur);
+  if(reel){const r=reel[reel.i]; if(v.currentTime>=r.out){reel.i++; if(reel.i<reel.length){v.currentTime=reel[reel.i].in; const j=rallies.indexOf(reel[reel.i]); if(j>=0){sel=j;render()}} else {v.pause();reel=null}}}
+  draw();
+});
+$('#export').onclick=()=>{
+  const doc={video:DATA.video,probe:DATA.probe,params:DATA.params,edited:new Date().toISOString(),rallies};
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:'application/json'}));
+  a.download=`${stem}-rallies.json`; a.click();
+};
+// timeline
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function draw(){
+  const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr}
+  const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  c.fillStyle=css('--line'); c.fillRect(0,0,W,H);
+  const x=t=>t/dur*W, cov=DATA.coverage, st=DATA.coverage_step;
+  c.fillStyle=css('--flight');
+  cov.forEach((p,i)=>{if(p>0){const h=p*(H*0.45); c.fillRect(x(i*st),H-h,Math.max(1,x(st)),h)}});
+  rallies.forEach((r,i)=>{
+    c.fillStyle=r.keep?css('--accent'):css('--drop'); c.fillRect(x(r.in),6,Math.max(2,x(r.out)-x(r.in)),H*0.42);
+    if(i===sel){c.strokeStyle=css('--sel');c.lineWidth=2;c.strokeRect(x(r.in)-1,5,Math.max(2,x(r.out)-x(r.in))+2,H*0.42+2)}
+  });
+  c.fillStyle=css('--head'); c.fillRect(x(v.currentTime)-1,0,2,H);
+}
+cv.addEventListener('click',e=>{const b=cv.getBoundingClientRect(); const t=(e.clientX-b.left)/b.width*dur; reel=null; v.currentTime=t;
+  const j=rallies.findIndex(r=>t>=r.in&&t<=r.out); if(j>=0){sel=j;render()}});
+addEventListener('resize',draw);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault(); v.paused?v.play():v.pause()}
+  else if(k==='arrowleft'){e.preventDefault(); v.currentTime-=.5}
+  else if(k==='arrowright'){e.preventDefault(); v.currentTime+=.5}
+  else if(k==='n'){sel=Math.min(rallies.length-1,sel+1); v.currentTime=rallies[sel].in; render()}
+  else if(k==='p'){sel=Math.max(0,sel-1); v.currentTime=rallies[sel].in; render()}
+  else if(k==='i')act('seti',sel); else if(k==='o')act('seto',sel);
+  else if(k==='x')act('keep',sel); else if(k==='enter')act('play',sel);
+});
+sortR(); render(); if(rallies[0]) v.currentTime=rallies[0].in;
+</script>
+</body>
+</html>

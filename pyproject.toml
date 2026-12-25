@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "badminton-rallies"
+description = "Cut a badminton recording into rallies, serve to landing, and join them into one reel without re-encoding"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "JD Regalario" }]
+keywords = ["badminton", "rally", "video", "ffmpeg", "sports", "claude-code"]
+dependencies = ["numpy>=1.24", "scipy>=1.10", "pillow>=9.2"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+train = ["scikit-learn"]
+
+[project.scripts]
+badminton-rallies = "badminton_rallies.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/jeremiahdanielregalario/badminton-rallies"
+Issues = "https://github.com/jeremiahdanielregalario/badminton-rallies/issues"
+
+[tool.setuptools]
+packages = ["badminton_rallies"]
+
+[tool.setuptools.package-data]
+badminton_rallies = ["*.html", "*.json", "*.swift"]
+
+[tool.setuptools.dynamic]
+version = { attr = "badminton_rallies.__version__" }

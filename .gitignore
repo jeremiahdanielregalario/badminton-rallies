@@ -1,0 +1,37 @@
+# Media stays on disk, not in git
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
+
+# Per-video detection caches, review pages (they embed local paths) and exports
+runs/
+renders/
+
+# Tooling
+__pycache__/
+*.pyc
+.DS_Store
+
+# Personal notes and settings: they stay on your computer
+CLAUDE.local.md
+Home.md
+notes/
+.obsidian/
+
+# Python packaging
+.venv/
+build/
+dist/
+*.egg-info/

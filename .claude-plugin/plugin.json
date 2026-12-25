@@ -1,0 +1,11 @@
+{
+  "name": "badminton-rallies",
+  "version": "0.1.0",
+  "description": "Cut a badminton recording into rallies, serve to landing, and join them into one reel in original quality",
+  "author": { "name": "JD Regalario" },
+  "homepage": "https://github.com/jeremiahdanielregalario/badminton-rallies",
+  "repository": "https://github.com/jeremiahdanielregalario/badminton-rallies",
+  "license": "MIT",
+  "keywords": ["badminton", "video", "sports", "ffmpeg"],
+  "skills": "./.claude/skills/"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "badminton-rallies",
+  "description": "Tools for cutting badminton videos",
+  "owner": { "name": "JD Regalario" },
+  "plugins": [
+    {
+      "name": "badminton-rallies",
+      "source": "./",
+      "description": "Cut a badminton recording into rallies, serve to landing, and join them into one reel in original quality"
+    }
+  ]
+}
